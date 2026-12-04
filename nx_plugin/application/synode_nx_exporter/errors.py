@@ -27,3 +27,15 @@ class EmptyGeometryError(ExportError):
 
 class MeshValidationError(ExportError):
     """An extracted mesh is internally inconsistent."""
+
+
+class ExportCancelled(ExportError):
+    """The user cancelled a running upload."""
+
+
+class UploadError(ExportError):
+    """Uploading the GLB file to Synode failed."""
+
+
+class AuthError(ExportError):
+    """No valid Synode session (not logged in, expired or revoked): the user must log in again."""

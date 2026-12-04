@@ -30,6 +30,33 @@ namespace SynodeExporter.AddIn
         }
     }
 
+    /// <summary>Outcome of <see cref="ExportGlbCommand.ExportActiveDocument"/>.</summary>
+    internal sealed class ExportResult
+    {
+        public string Path { get; set; }
+
+        /// <summary>Name of the exported Solid Edge document (with its extension), may be null.</summary>
+        public string DocumentName { get; set; }
+
+        public int SkippedFaces { get; set; }
+
+        public int SkippedOccurrences { get; set; }
+
+        public bool HasWarnings
+        {
+            get { return SkippedFaces > 0 || SkippedOccurrences > 0; }
+        }
+
+        public string Warning
+        {
+            get
+            {
+                return "Warning: " + SkippedFaces + " face(s) and " + SkippedOccurrences
+                    + " component(s) could not be exported. See the log:\n" + Logger.LogPath;
+            }
+        }
+    }
+
     /// <summary>
     /// "Export to GLB" command - equivalent to PluginSynode.ExportGlbCommand (SW):
     /// save file dialog -> read model -> convert coordinates -> write GLB -> notify.
@@ -53,39 +80,12 @@ namespace SynodeExporter.AddIn
                     return;
                 }
 
-                var options = new ExportOptions
-                {
-                    // The Solid Edge API returns meters = the glTF unit (same as UnitScale = 1 in the SW plugin).
-                    UnitScale = 1f
-                };
+                ExportResult result = ExportActiveDocument(app, documentName => outputPath);
 
-                var watch = Stopwatch.StartNew();
-                SetStatus(app, "Synode Exporter: exporting " + Path.GetFileName(outputPath) + "...");
-                Cursor previous = Cursor.Current;
-                Cursor.Current = Cursors.WaitCursor;
-                SolidEdgeGeometryExtractor extractor;
-                try
+                string message = "GLB exported successfully:\n" + result.Path;
+                if (result.HasWarnings)
                 {
-                    extractor = new SolidEdgeGeometryExtractor(app, options);
-                    ExtractedScene solidEdgeScene = extractor.ExtractActiveDocument();
-                    ExtractedScene gltfScene = CoordinateConverter.ConvertToGltf(solidEdgeScene, options);
-                    GlbWriter.WriteGlb(gltfScene, outputPath);
-                }
-                finally
-                {
-                    Cursor.Current = previous;
-                    SetStatus(app, string.Empty);
-                }
-
-                Logger.Info("GLB exported: " + outputPath + " (" + extractor.TriangleCount + " triangles, "
-                    + extractor.SkippedFaces + " skipped faces, " + extractor.SkippedOccurrences + " skipped occurrences, "
-                    + watch.ElapsedMilliseconds + " ms)");
-
-                string message = "GLB exported successfully:\n" + outputPath;
-                if (extractor.SkippedFaces > 0 || extractor.SkippedOccurrences > 0)
-                {
-                    message += "\n\nWarning: " + extractor.SkippedFaces + " face(s) and " + extractor.SkippedOccurrences
-                        + " component(s) could not be exported. See the log:\n" + Logger.LogPath;
+                    message += "\n\n" + result.Warning;
                 }
                 Show(owner, message, MessageBoxIcon.Information);
             }
@@ -94,6 +94,77 @@ namespace SynodeExporter.AddIn
                 Logger.Error("Export to GLB failed", ex);
                 Show(owner, ex.Message, MessageBoxIcon.Stop);
             }
+        }
+
+        /// <summary>
+        /// Export pipeline shared by "Export to GLB" and "Upload to Synode": reads the active document, converts it
+        /// to glTF coordinates and writes the GLB to the path returned by <paramref name="resolvePath"/> (called with
+        /// the document name, e.g. "Bracket.par", once the model has been read). Must run on the Solid Edge thread.
+        /// </summary>
+        internal static ExportResult ExportActiveDocument(SEF.Application app, Func<string, string> resolvePath)
+        {
+            return ExportActiveDocument(app, resolvePath, null, null);
+        }
+
+        /// <summary>
+        /// Same as <see cref="ExportActiveDocument(SEF.Application, Func{string, string})"/> with the tessellation
+        /// quality of the Upload dialog (<paramref name="relativeChordTolerance"/>, null = default) and an optional
+        /// status callback (progress dialog).
+        /// </summary>
+        internal static ExportResult ExportActiveDocument(SEF.Application app, Func<string, string> resolvePath,
+            double? relativeChordTolerance, Action<string> status)
+        {
+            var options = new ExportOptions
+            {
+                // The Solid Edge API returns meters = the glTF unit (same as UnitScale = 1 in the SW plugin).
+                UnitScale = 1f
+            };
+            if (relativeChordTolerance.HasValue)
+            {
+                options.RelativeChordTolerance = relativeChordTolerance.Value;
+            }
+            Action<string> report = text =>
+            {
+                if (status != null)
+                {
+                    status(text);
+                }
+            };
+
+            var watch = Stopwatch.StartNew();
+            SetStatus(app, "Synode Exporter: exporting...");
+            Cursor previous = Cursor.Current;
+            Cursor.Current = Cursors.WaitCursor;
+            SolidEdgeGeometryExtractor extractor;
+            string outputPath;
+            string documentName;
+            try
+            {
+                extractor = new SolidEdgeGeometryExtractor(app, options);
+                report("Exporting model to GLB...");
+                ExtractedScene solidEdgeScene = extractor.ExtractActiveDocument();
+                documentName = solidEdgeScene.Root != null ? solidEdgeScene.Root.Name : null;
+                outputPath = resolvePath(documentName);
+                ExtractedScene gltfScene = CoordinateConverter.ConvertToGltf(solidEdgeScene, options);
+                GlbWriter.WriteGlb(gltfScene, outputPath);
+            }
+            finally
+            {
+                Cursor.Current = previous;
+                SetStatus(app, string.Empty);
+            }
+
+            Logger.Info("GLB exported: " + outputPath + " (" + extractor.TriangleCount + " triangles, "
+                + extractor.SkippedFaces + " skipped faces, " + extractor.SkippedOccurrences + " skipped occurrences, "
+                + "relative chord tolerance " + options.RelativeChordTolerance + ", "
+                + watch.ElapsedMilliseconds + " ms)");
+            return new ExportResult
+            {
+                Path = outputPath,
+                DocumentName = documentName,
+                SkippedFaces = extractor.SkippedFaces,
+                SkippedOccurrences = extractor.SkippedOccurrences
+            };
         }
 
         private static string AskOutputPath(IWin32Window owner)

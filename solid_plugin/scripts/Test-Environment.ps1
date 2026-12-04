@@ -1,4 +1,4 @@
-﻿<#
+<#
 .SYNOPSIS
     Checks the build/installation environment of Synode Exporter for Solid Edge 2026 (read-only, makes no system changes).
 .OUTPUTS

@@ -70,6 +70,16 @@ class ExportCommand:
         else:
             path = normalize_output_path(requested)
 
+        result = self.export_part(part, path)
+        message = SUCCESS_MESSAGE.format(result.path)
+        if result.warnings:
+            message += "\n\n{} warning(s) - see log: {}".format(len(result.warnings), self.log.path or "NX log file")
+        self.ui.info(message)
+        return result.path
+
+    def export_part(self, part, path):
+        """Extract `part` and write it to the .glb `path` (no dialog). Returns the ExportResult."""
+        session = self.ctx.session
         check_writable(path)  # fail fast before the (possibly long) extraction
 
         extractor = NxSceneExtractor(self.ctx, self.options, self.log)
@@ -87,12 +97,7 @@ class ExportCommand:
                 except Exception:
                     pass
 
-        result = export_scene_to_glb(scene, path, self.options, self.log)
-        message = SUCCESS_MESSAGE.format(result.path)
-        if result.warnings:
-            message += "\n\n{} warning(s) - see log: {}".format(len(result.warnings), self.log.path or "NX log file")
-        self.ui.info(message)
-        return result.path
+        return export_scene_to_glb(scene, path, self.options, self.log)
 
     def _open_part(self, part_path):
         if not os.path.isfile(part_path):
@@ -116,10 +121,11 @@ def _part_folder(part):
     return ""
 
 
-def main(args=None, app_dir=None):
-    """Entry point called by the journal ``synode_export_glb.py``."""
+def main(args=None, app_dir=None, action="export"):
+    """Entry point called by the journals: ``synode_export_glb.py`` ("export"),
+    ``synode_upload_glb.py`` ("upload") and ``synode_login.py`` ("login")."""
     ctx = NxContext.from_running_nx(need_ui=True)
-    batch = args is not None and len(args) >= 2
+    batch = action == "export" and args is not None and len(args) >= 2
     if batch:
         ctx.ui = None
     try:
@@ -132,10 +138,15 @@ def main(args=None, app_dir=None):
     except Exception:
         pass
     ui = NxUi(ctx, log)
-    log.info("{} {} started (args={})".format(PRODUCT_NAME, __version__, list(args or [])))
+    log.info("{} {} started (action={}, args={})".format(PRODUCT_NAME, __version__, action, list(args or [])))
     if options is None:
         ui.error("Invalid configuration file: {}".format(config_path))
         return None
     if config_path:
         log.info("Configuration: {}".format(config_path))
-    return ExportCommand(ctx, options, log, ui).run(args or [])
+    exporter = ExportCommand(ctx, options, log, ui)
+    if action == "export":
+        return exporter.run(args or [])
+    from .synode_commands import SynodeCommands  # only needed for the Synode buttons
+    commands = SynodeCommands(exporter)
+    return commands.upload() if action == "upload" else commands.login()

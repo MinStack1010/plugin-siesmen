@@ -28,4 +28,19 @@ MENU SYNODE_MAIN_MENU
   SYNONYMS glb, gltf, export glb, synode
   BITMAP filesave
   ACTIONS synode_export_glb.py
+  SEPARATOR
+  BUTTON SYNODE_UPLOAD_GLB
+  LABEL Upload to Synode
+  TOOLBAR_LABEL Upload to Synode
+  MESSAGE Exports the displayed part to GLB and uploads it to the Synode Asset Library.
+  SYNONYMS synode, upload, asset library
+  BITMAP filesave
+  ACTIONS synode_upload_glb.py
+  BUTTON SYNODE_LOGIN
+  LABEL Login to Synode
+  TOOLBAR_LABEL Login to Synode
+  MESSAGE Signs in to Synode in the browser, or shows the signed-in account.
+  SYNONYMS synode, login, sign in
+  BITMAP filesave
+  ACTIONS synode_login.py
 END_OF_MENU

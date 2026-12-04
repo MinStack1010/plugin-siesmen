@@ -8,11 +8,39 @@ environment variable ``SYNODE_NX_EXPORTER_CONFIG`` (full file path).
 """
 
 import json
+import math
 import os
+import re
+import urllib.parse
 from dataclasses import dataclass, fields, asdict
 
 CONFIG_FILE_NAME = "synode_nx_exporter.json"
 CONFIG_ENV_VAR = "SYNODE_NX_EXPORTER_CONFIG"
+
+# Plain http:// is only accepted for a Synode server running on this computer (development).
+_LOOPBACK_HOSTS = ("localhost", "127.0.0.1", "::1")
+_CLIENT_ID_PATTERN = re.compile(r"^[A-Za-z0-9._-]{1,64}$")
+_LOCALE_PATTERN = re.compile(r"^[a-z]{2}$")
+
+
+def _check_web_url(value):
+    """Base address of Synode Projects without a trailing slash (tokens only go over https or to localhost)."""
+    from .errors import ExportError
+    if not isinstance(value, str):
+        raise ExportError("synode_web_url must be a string.")
+    value = value.strip().rstrip("/")
+    parsed = urllib.parse.urlsplit(value)
+    try:
+        parsed.port
+    except ValueError:
+        raise ExportError("synode_web_url contains an invalid port.")
+    if parsed.scheme not in ("http", "https") or not parsed.hostname:
+        raise ExportError("synode_web_url must be the address of Synode Projects, e.g. https://synode.example.com.")
+    if parsed.query or parsed.fragment or parsed.username or parsed.password:
+        raise ExportError("synode_web_url must not contain a query string, a fragment or credentials.")
+    if parsed.scheme == "http" and parsed.hostname.lower() not in _LOOPBACK_HOSTS:
+        raise ExportError("synode_web_url must use https:// (http:// is only allowed for localhost).")
+    return value
 
 
 @dataclass
@@ -57,8 +85,26 @@ class ExportOptions:
     validate_transforms: bool = True
     log_directory: str = ""                 # "" = %TEMP%\SynodeNX
 
+    # --- Synode Projects (login + Asset Library upload) ---------------------
+    # Address of the Synode web app that hosts the login page, the Plugin API and the Asset Library.
+    # Production default, same as the SolidWorks and Inventor add-ins (override in the JSON file for development).
+    synode_web_url: str = "https://synode-plugin-test-dot-synode-rc.nn.r.appspot.com"
+    synode_client_id: str = "synode-nx"     # registered in the web client (plugin_clients.js)
+    synode_locale: str = "en"
+    auth_timeout_seconds: float = 300.0     # how long the browser login may take
+    upload_timeout_seconds: float = 120.0   # per uploaded chunk
+
     def validate(self):
         from .errors import ExportError
+        self.synode_web_url = _check_web_url(self.synode_web_url)
+        if not isinstance(self.synode_client_id, str) or not _CLIENT_ID_PATTERN.match(self.synode_client_id):
+            raise ExportError("synode_client_id must be 1-64 letters, digits, '.', '_' or '-'.")
+        if not isinstance(self.synode_locale, str) or not _LOCALE_PATTERN.match(self.synode_locale):
+            raise ExportError("synode_locale must be a two-letter language code of Synode (en, fr, nl, de, es, se, fi, it).")
+        for name in ("auth_timeout_seconds", "upload_timeout_seconds"):
+            value = getattr(self, name)
+            if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value) or value <= 0:
+                raise ExportError("{} must be a positive number.".format(name))
         if not (self.unit_scale > 0):
             raise ExportError("unit_scale must be greater than zero.")
         if self.chord_tolerance_mm is not None and not (self.chord_tolerance_mm > 0):
