@@ -45,11 +45,12 @@ def _reload_package(app_dir):
             del sys.modules[name]
 
 
-def run(args):
+def run(args, action="export"):
+    """Entry point shared by all journals; ``action`` is export | upload | login."""
     app_dir = _application_dir()
     _reload_package(app_dir)
     from synode_nx_exporter.nx.command import main
-    return main(args, app_dir=app_dir)
+    return main(args, app_dir=app_dir, action=action)
 
 
 if __name__ == "__main__":

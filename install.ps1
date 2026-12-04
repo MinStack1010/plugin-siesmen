@@ -52,7 +52,9 @@ $ManifestName = 'synode_install_manifest.json'
 $PluginFiles = @(
     'startup\synode_glb_exporter.men',
     'startup\synode_glb_exporter.rtb',
-    'application\synode_export_glb.py'
+    'application\synode_export_glb.py',
+    'application\synode_upload_glb.py',
+    'application\synode_login.py'
 )
 $PackageDir = 'application\synode_nx_exporter'
 
@@ -189,7 +191,7 @@ $manifest | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $dest $Manifest
 Write-Ok "Manifest: $(Join-Path $dest $ManifestName)"
 
 Write-Step 'Done. Restart Siemens NX, open a part or assembly, then use:'
-Write-Host '  - menu  Synode > Export to GLB'
-Write-Host '  - ribbon tab "Synode" > Export to GLB'
+Write-Host '  - menu  Synode > Export to GLB | Upload to Synode | Login to Synode'
+Write-Host '  - ribbon tab "Synode" > Export to GLB | Upload to Synode | Login to Synode'
 Write-Host "  - or File > Execute > NX Open... (Ctrl+U) and choose $(Join-Path $dest 'application\synode_export_glb.py')"
 Write-Host "Log file: $env:TEMP\SynodeNX\synode_nx_export.log"

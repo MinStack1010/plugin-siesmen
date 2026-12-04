@@ -28,6 +28,17 @@ class NxUi:
     # ------------------------------------------------------------ dialogs
     def ask_output_path(self, default_dir, default_name):
         """Show the NX file box. Returns the chosen path or None if cancelled."""
+        return self._filebox("Export to GLB", default_dir, default_name)
+
+    def ask_glb_file(self, default_dir):
+        """Let the user pick an existing .glb file to upload. Returns the path or None if cancelled."""
+        return self._filebox("Upload GLB to Synode", default_dir, "")
+
+    def ask_yes_no(self, title, message):
+        """Yes/No question; always False in batch mode."""
+        return self.interactive and self._show(title, "Question", message) == 1
+
+    def _filebox(self, title, default_dir, default_name):
         uf_ui = self.ctx.uf.Ui
         folder = default_dir if default_dir and os.path.isdir(default_dir) else os.getcwd()
         filter_string = os.path.join(folder, "*.glb")
@@ -42,9 +53,9 @@ class NxUi:
             except Exception:
                 locked = False
             try:
-                result = uf_ui.CreateFilebox("Export to GLB", "Export to GLB", filter_string, default_path)
+                result = uf_ui.CreateFilebox(title, title, filter_string, default_path)
             except TypeError:
-                result = uf_ui.CreateFilebox("Export to GLB", "Export to GLB", [filter_string], default_path)
+                result = uf_ui.CreateFilebox(title, title, [filter_string], default_path)
         finally:
             if locked:
                 try:

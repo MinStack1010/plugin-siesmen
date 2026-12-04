@@ -50,6 +50,8 @@ $allowed = @(
     'startup\synode_glb_exporter.men',
     'startup\synode_glb_exporter.rtb',
     'application\synode_export_glb.py',
+    'application\synode_upload_glb.py',
+    'application\synode_login.py',
     'application\synode_nx_exporter'
 )
 foreach ($rel in $manifest.files) {

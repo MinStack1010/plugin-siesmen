@@ -14,5 +14,10 @@
   "default_roughness": 0.0,
   "share_instance_meshes": false,
   "validate_transforms": true,
-  "log_directory": ""
+  "log_directory": "",
+  "synode_web_url": "https://synode-plugin-test-dot-synode-rc.nn.r.appspot.com",
+  "synode_client_id": "synode-nx",
+  "synode_locale": "en",
+  "auth_timeout_seconds": 300,
+  "upload_timeout_seconds": 120
 }

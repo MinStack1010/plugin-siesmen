@@ -73,6 +73,35 @@ namespace SynodeExporter.AddIn
             throw new NotSupportedException("Only parts and assemblies are supported.");
         }
 
+        /// <summary>
+        /// Name (e.g. "Bracket.par") of the active part, sheet metal or assembly document, read before an export.
+        /// Throws the same errors as <see cref="ExtractActiveDocument"/> when no supported document is open.
+        /// </summary>
+        public static string ActiveDocumentName(SEF.Application app)
+        {
+            object document = new SolidEdgeGeometryExtractor(app, null).GetActiveDocument();
+            if (document == null)
+            {
+                throw new InvalidOperationException("No active Solid Edge document.");
+            }
+            var part = document as SEP.PartDocument;
+            if (part != null)
+            {
+                return part.Name;
+            }
+            var sheetMetal = document as SEP.SheetMetalDocument;
+            if (sheetMetal != null)
+            {
+                return sheetMetal.Name;
+            }
+            var assembly = document as SEA.AssemblyDocument;
+            if (assembly != null)
+            {
+                return assembly.Name;
+            }
+            throw new NotSupportedException("Only parts and assemblies are supported.");
+        }
+
         private object GetActiveDocument()
         {
             try
